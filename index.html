@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fitness for Jiaqi</title>
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--ink:#1d2a24;--mute:#5d6b64;--line:#dbe2dc;--acc:#1f6b4c;--accink:#fff;--soft:#e4efe8;--warn:#8a4b00;--warnbg:#fff1dc;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121815;--card:#1b2420;--ink:#e8efea;--mute:#9fb0a7;--line:#33403a;--acc:#7fd0a8;--accink:#0d1f17;--soft:#24372e;--warn:#ffd09a;--warnbg:#3a2a14;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:620px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:24px;margin:0 0 12px}h2{font-size:18px;margin:0 0 8px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px}
+button[aria-pressed=true],.primary{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-bottom:10px}
+.seg button{padding:6px 2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+.mute{color:var(--mute);font-size:14px}
+.row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+.name{text-align:left;border:0;background:none;padding:0;font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.g{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.g input{width:84px;font-size:22px;font-weight:700;text-align:right;padding:4px 6px;border:1px solid var(--acc);border-radius:8px;background:var(--bg)}
+.acts{display:flex;gap:6px}.acts button{font-size:14px;min-height:36px;padding:2px 10px}
+.bar{display:grid;grid-template-columns:52px 1fr 116px;gap:8px;align-items:center;font-size:14px;margin:6px 0;font-variant-numeric:tabular-nums}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.bar b{display:block;height:100%;background:var(--acc)}
+.bar span:last-child{text-align:right}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(560px,94vw);max-height:86vh;padding:16px}
+dialog::backdrop{background:#0008}
+dialog input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#list button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0}
+#list h3{font-size:14px;color:var(--mute);margin:14px 0 2px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}label{font-size:14px}
+.tg{display:grid;grid-template-columns:64px repeat(3,1fr);gap:6px;align-items:center;margin:6px 0;font-size:14px}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>称多少克</h1>
+<div class="seg" id="days"></div>
+<div class="seg" id="meals"></div>
+<section class="card"><h2 id="mealTitle"></h2><div class="mute" id="mealTarget"></div>
+<div id="rows" style="margin-top:10px"></div>
+<button class="primary" id="add" style="width:100%">添加食材</button>
+<div id="bars" style="margin-top:14px"></div><div id="msg" aria-live="polite"></div></section>
+<section class="card"><h2>今天合计</h2><div id="dayBars"></div></section>
+<div class="tools"><button id="custom">新增自己的食材</button><button id="targets">修改目标</button><button id="export" hidden>备份数据</button><button id="import" hidden>导入备份</button><button id="reset">恢复默认</button></div>
+<input type="file" id="file" accept=".json" hidden>
+<p class="mute">点食材名可替换。“自动”由程序算克数，“固定”由你填。营养值是每 100g 的近似值，包装食品请按标签新增。数据只存在这台设备的浏览器里。</p>
+</main>
+
+<dialog id="picker"><div class="head"><h2>选择食材</h2><button data-close>关闭</button></div>
+<input id="q" placeholder="输入食材，如 牛肉 / beef" aria-label="搜索食材"><div id="list"></div></dialog>
+
+<dialog id="customDlg"><form id="cf"><div class="head"><h2>新增食材</h2><button type="button" data-close>关闭</button></div>
+<label>名称（写明生重或熟重）<input name="n" required maxlength="30"></label>
+<label>类别<br><select name="c" style="min-height:44px;width:100%"></select></label>
+<p class="mute">按标签填写每 100g 的含量</p>
+<div class="grid"><label>蛋白质 g<input name="p" type="number" step="0.1" min="0" max="100" required></label><label>碳水 g<input name="k" type="number" step="0.1" min="0" max="100" required></label><label>脂肪 g<input name="f" type="number" step="0.1" min="0" max="100" required></label></div>
+<div id="cmsg"></div><button class="primary" style="width:100%">保存</button></form><div id="clist"></div></dialog>
+
+<dialog id="targetDlg"><form id="tf"><div class="head"><h2>修改目标</h2><button type="button" data-close>关闭</button></div>
+<div id="tgrid"></div><div id="tmsg"></div><button class="primary" style="width:100%">保存</button></form></dialog>
+
+<script>
+// ===== 食材表：每 100g 的 [蛋白质, 碳水, 脂肪] =====
+// 字段：id, 名称, 搜索别名, 类别, P, C, F, 常用量g, 单餐上限g, 每个重量g(可选)
+const CATS={carb:'主食',protein:'蛋白质',fat:'油脂坚果',veg:'蔬菜',fruit:'水果'};
+const FOODS=[
+['rawrice','白米（生）','raw rice 大米 生米 米饭','carb',7.1,80,.7,75,150],
+['rice','白米饭（熟）','rice','carb',2.7,28.2,.3,200,400],
+['brownrice','糙米饭（熟）','brown rice','carb',2.7,25.6,1,200,400],
+['wwbread','全麦面包','wholemeal bread toast 吐司','carb',12.4,42.7,3.5,80,180],
+['ciabatta','恰巴塔','ciabatta 面包','carb',9,50,3.5,80,180],
+['croissant','牛角包','croissant 可颂 面包','carb',8.2,45.8,21,60,120],
+['pasta','意面（干）','pasta spaghetti 面条','carb',13,74.7,1.5,80,150],
+['handnoodle','手擀面（生）','fresh noodle 面条','carb',8.5,55,1,120,220],
+['potato','土豆（生）','potato 马铃薯','carb',2,17.5,.1,250,500],
+['oats','燕麦（干）','oats porridge','carb',13.2,67.7,6.5,50,100],
+['meatdump','肉馅水饺（生）','dumpling 饺子','carb',8,25,9,200,300],
+['vegdump','素馅水饺（生）','dumpling 饺子','carb',6,28,6,200,300],
+['pizza','披萨','pizza','carb',11,33,10,150,250],
+['breast','鸡胸肉（生）','chicken breast','protein',22.5,0,2.6,130,250],
+['thigh','去皮鸡腿肉（生）','chicken thigh','protein',19.7,0,4.1,140,250],
+['ribfinger','无骨牛肋（生）','boneless beef rib finger short rib 牛肋条 牛肉','protein',17,0,25,80,200],
+['skirt','牛横膈膜（生）','beef skirt steak 牛肉 牛排','protein',18.5,0,15,110,220],
+['flank','牛腹肉（生）','beef flank bavette steak 牛肉 牛排','protein',21.5,0,8,130,250],
+['mince','瘦牛肉末5%脂肪（生）','lean beef mince 牛肉','protein',21.4,0,5,130,250],
+['shrimp','虾仁（生）','prawn shrimp','protein',18,.2,.6,140,250],
+['salmon','三文鱼（生）','salmon 鱼','protein',20.4,0,13.4,120,220],
+['egg','鸡蛋','egg','protein',12.6,.7,9.5,100,150,50],
+['yogurt','无糖0%希腊酸奶','greek yogurt','protein',10.2,3.6,.4,150,350],
+['tofu','豆腐','tofu','protein',8,4,4,200,400],
+['milk','半脱脂牛奶','semi skimmed milk 低脂牛奶','protein',3.6,4.8,1.8,200,400],
+['whey','乳清蛋白粉','whey protein powder','protein',78,8,6,20,40],
+['oil','橄榄油','olive oil','fat',0,0,100,8,25],
+['nuts','混合坚果','nuts almond','fat',20,21,54,10,40],
+['pb','花生酱','peanut butter','fat',22,22,51,10,40],
+['avocado','牛油果','avocado','fat',2,8.5,14.7,50,150],
+['broccoli','西兰花','broccoli','veg',2.8,6.6,.4,200,500],
+['lettuce','生菜','lettuce 沙拉','veg',1.4,2.9,.2,100,400],
+['napa','白菜','chinese leaf napa cabbage 大白菜 娃娃菜','veg',1.2,3.2,.2,200,500],
+['spinach','菠菜','spinach','veg',2.9,3.6,.4,200,500],
+['tomato','番茄','tomato 西红柿','veg',.9,3.9,.2,150,500],
+['mushroom','蘑菇','mushroom','veg',3.1,3.3,.3,150,500],
+['carrot','胡萝卜','carrot','veg',.9,9.6,.2,100,300],
+['pepper','彩椒','bell pepper 甜椒','veg',1,6,.3,100,400],
+['cucumber','黄瓜','cucumber','veg',.7,3.6,.1,150,500],
+['banana','香蕉','banana','fruit',1.1,22.8,.3,100,200],
+['blueberry','蓝莓','blueberry','fruit',.7,14.5,.3,80,250],
+['apple','苹果','apple','fruit',.3,13.8,.2,150,300],
+['orange','橙子','orange','fruit',.9,11.8,.1,150,300]
+].map(a=>({id:a[0],n:a[1],alias:a[2],c:a[3],m:[a[4],a[5],a[6]],ref:a[7],max:a[8],unit:a[9]}));
+
+const DAYS={train:'训练 / 有氧日',rest:'休息日'};
+const MEALS={breakfast:'早餐',lunch:'午餐',snack:'练前加餐',dinner:'晚餐'};
+const mealsOf=d=>Object.fromEntries(Object.entries(MEALS).filter(([m])=>!(d==='rest'&&m==='snack')));
+const DEF_T={train:{breakfast:[25,45,13],lunch:[30,65,17],snack:[10,25,2],dinner:[35,70,18]},
+ rest:{breakfast:[27,50,13],lunch:[35,60,18],snack:[0,0,0],dinner:[38,65,19]}};
+const A=id=>({id,lock:false,g:0}),L=(id,g)=>({id,lock:true,g});
+const DEF_P={breakfast:[A('wwbread'),A('egg'),L('blueberry',80)],lunch:[A('rawrice'),A('breast'),L('broccoli',150),A('oil')],
+ snack:[A('banana'),A('yogurt')],dinner:[A('pasta'),A('flank'),L('lettuce',100),L('tomato',100),A('oil')]};
+const NM=['蛋白质','碳水','脂肪'],KC=[4,4,9];
+const clone=o=>JSON.parse(JSON.stringify(o));
+const kcal=m=>m[0]*4+m[1]*4+m[2]*9;
+
+// ===== 计算：带上下限的加权最小二乘，尽量同时贴近三个目标 =====
+function lsq(foods,target){
+  const n=foods.length,w=[6,4,9],x=foods.map(f=>f.ref),lam=2;
+  const a=foods.map(f=>f.m.map((v,k)=>v/100*w[k]));
+  const r=target.map((t,k)=>x.reduce((s,xi,i)=>s+a[i][k]*xi,0)-t*w[k]);
+  for(let it=0;it<20000;it++){let move=0;
+    for(let i=0;i<n;i++){const f=foods[i],q=lam/(f.ref*f.ref);
+      const grad=a[i].reduce((s,v,k)=>s+v*r[k],0)+q*(x[i]-f.ref),h=a[i].reduce((s,v)=>s+v*v,0)+q;
+      const nx=Math.min(f.max,Math.max(0,x[i]-grad/h)),d=nx-x[i];
+      if(d){x[i]=nx;for(let k=0;k<3;k++)r[k]+=a[i][k]*d;move=Math.max(move,Math.abs(d))}}
+    if(move<1e-5)break}
+  return x}
+function solve(items,target,find){
+  const g=items.map(i=>i.lock?+i.g||0:null);
+  const total=()=>items.reduce((s,it,i)=>g[i]==null?s:s.map((v,k)=>v+find(it.id).m[k]*g[i]/100),[0,0,0]);
+  const run=()=>{const ix=g.map((v,i)=>v==null?i:-1).filter(i=>i>=0),used=total();
+    return [ix,ix.length?lsq(ix.map(i=>find(items[i].id)),target.map((t,k)=>t-used[k])):[]]};
+  // 鸡蛋等按“个”的先取整，再按克数最大到最小依次取整，油最后补齐
+  for(;;){const [ix,x]=run();if(!ix.length)break;
+    const units=ix.map((i,j)=>[i,x[j]]).filter(([i])=>find(items[i].id).unit);
+    if(units.length){const [i,v]=units[0],u=find(items[i].id).unit;g[i]=Math.round(v/u)*u;continue}
+    const [i,v]=ix.map((i,j)=>[i,x[j]]).sort((p,q)=>find(items[p[0]].id).m[2]-find(items[q[0]].id).m[2])[0];
+    const step=find(items[i].id).ref<=20?1:5;g[i]=Math.round(v/step)*step}
+  return {g,total:total()}}
+
+if(typeof document!=='undefined')(function(){
+const KEY='fitness2027',$=id=>document.getElementById(id);
+let S={day:'train',meal:'breakfast',plans:clone(DEF_P),targets:clone(DEF_T),custom:[]};
+const num=v=>typeof v==='number'&&isFinite(v)&&v>=0;
+function valid(o){try{
+  if(!Array.isArray(o.custom)||!o.custom.every(f=>typeof f.id==='string'&&typeof f.n==='string'&&CATS[f.c]&&Array.isArray(f.m)&&f.m.length===3&&f.m.every(num)&&f.ref>0&&f.max>0))return false;
+  const ids=new Set([...FOODS,...o.custom].map(f=>f.id));
+  return !!DAYS[o.day]&&!!MEALS[o.meal]&&Object.keys(MEALS).every(m=>o.plans[m].every(i=>ids.has(i.id)&&num(i.g))&&Object.keys(DAYS).every(d=>o.targets[d][m].length===3&&o.targets[d][m].every(num)))}catch(e){return false}}
+// 食材表改过后，把旧餐单里已删除的食材换成相近的，没有相近的就去掉
+const MOVED={tenderloin:'flank',shank:'flank',greens:'napa',radish:'carrot'};
+function fix(o){try{const ids=new Set([...FOODS,...o.custom].map(f=>f.id));
+  for(const m in MEALS)o.plans[m]=o.plans[m].map(i=>({...i,id:MOVED[i.id]||i.id})).filter(i=>ids.has(i.id))}catch(e){}return o}
+try{const o=fix(JSON.parse(localStorage.getItem(KEY)));if(o&&valid(o))S=o}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const all=()=>[...FOODS,...S.custom],find=id=>all().find(f=>f.id===id);
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const commit=()=>{save();render()};
+const warn=t=>el('div',{className:'warn',textContent:t});
+function bars(box,got,t){box.replaceChildren(...NM.map((n,k)=>{const b=el('b');b.style.width=Math.min(100,t[k]?got[k]/t[k]*100:0)+'%';
+  return el('div',{className:'bar'},el('span',{textContent:n}),el('i',{},b),el('span',{textContent:`${Math.round(got[k])} / ${t[k]}g`}))}),
+  el('div',{className:'mute',textContent:`热量约 ${Math.round(kcal(got))} / ${Math.round(kcal(t))} kcal`}))}
+function seg(box,map,key){box.replaceChildren(...Object.entries(map).map(([k,v])=>{const b=el('button',{textContent:v,onclick:()=>{S[key]=k;commit()}});b.setAttribute('aria-pressed',S[key]===k);return b}))}
+function advice(items,res,t){const d=res.total.map((v,k)=>v-t[k]),out=[];
+  if(!items.length)return ['先添加食材：一种主食、一种蛋白质、一份蔬菜。'];
+  if(d[0]<-5)out.push(`蛋白质少 ${Math.round(-d[0])}g：加一种瘦肉、虾仁、鸡蛋或酸奶。`);
+  if(d[0]>8)out.push(`蛋白质多 ${Math.round(d[0])}g：减少固定的蛋白质食材。`);
+  if(d[1]<-8)out.push(`碳水少 ${Math.round(-d[1])}g：加一种主食，或换成碳水更高的主食。`);
+  if(d[1]>8)out.push(`碳水多 ${Math.round(d[1])}g：减少固定的主食或水果。`);
+  if(d[2]<-4)out.push(`脂肪少 ${Math.round(-d[2])}g：加橄榄油或坚果。`);
+  if(d[2]>4)out.push(`脂肪多 ${Math.round(d[2])}g：把偏肥的食材换瘦一点，或固定一个较小的量再搭配瘦肉。`);
+  items.forEach((it,i)=>{if(!it.lock&&res.g[i]===0)out.push(`${find(it.id).n} 算出来是 0g：这一餐的目标已经被其他食材占满，可以移除它，或固定它的克数。`)});
+  return out}
+function render(){
+  if(kcal(S.targets.rest.snack)>0)S.targets.rest=clone(DEF_T.rest);
+  if(!mealsOf(S.day)[S.meal])S.meal='lunch';
+  seg($('days'),DAYS,'day');seg($('meals'),mealsOf(S.day),'meal');
+  const items=S.plans[S.meal],t=S.targets[S.day][S.meal],res=solve(items,t,find);
+  $('mealTitle').textContent=MEALS[S.meal];$('mealTarget').textContent=`目标：蛋白质 ${t[0]}g，碳水 ${t[1]}g，脂肪 ${t[2]}g`;
+  $('rows').replaceChildren(...items.map((it,i)=>{const f=find(it.id),g=res.g[i];
+    const gx=el('div',{className:'g'});
+    if(it.lock){const inp=el('input',{type:'number',min:0,max:2000,inputMode:'decimal',value:it.g,onchange:()=>{it.g=Math.min(2000,Math.max(0,+inp.value||0));commit()}});inp.setAttribute('aria-label',f.n+' 克数');gx.append(inp,' g')}
+    else gx.textContent=g+' g';
+    const m=f.m.map(v=>Math.round(v*g/100));
+    const lock=el('button',{textContent:it.lock?'固定':'自动',onclick:()=>{if(!it.lock)it.g=g;it.lock=!it.lock;commit()}});lock.setAttribute('aria-pressed',it.lock);lock.setAttribute('aria-label',`${f.n}：${it.lock?'固定克数，点按改为自动':'自动计算，点按改为固定'}`);
+    const del=el('button',{textContent:'移除',onclick:()=>{items.splice(i,1);commit()}});del.setAttribute('aria-label','移除 '+f.n);
+    return el('div',{className:'row'},el('button',{className:'name',textContent:f.n,title:'点按替换',onclick:()=>pick(i)}),gx,
+      el('span',{className:'mute',textContent:(f.unit?`约 ${+(g/f.unit).toFixed(1)} 个，`:'')+`蛋白 ${m[0]} 碳水 ${m[1]} 脂肪 ${m[2]}`}),el('div',{className:'acts'},lock,del))}));
+  bars($('bars'),res.total,t);$('msg').replaceChildren(...advice(items,res,t).map(warn));
+  const got=[0,0,0],tt=[0,0,0];for(const m in mealsOf(S.day)){const r=solve(S.plans[m],S.targets[S.day][m],find).total;for(let k=0;k<3;k++){got[k]+=r[k];tt[k]+=S.targets[S.day][m][k]}}
+  bars($('dayBars'),got,tt)}
+let swap=null;
+function pick(i){swap=i;$('q').value='';list();$('picker').showModal();$('q').focus()}
+function list(){const q=$('q').value.trim().toLowerCase(),out=[];
+  for(const c in CATS){const fs=all().filter(f=>f.c===c&&(f.n+' '+(f.alias||'')).toLowerCase().includes(q));if(!fs.length)continue;
+    out.push(el('h3',{textContent:CATS[c]}),...fs.map(f=>el('button',{onclick:()=>choose(f)},el('span',{textContent:f.n}),el('span',{className:'mute',textContent:`P${f.m[0]} C${f.m[1]} F${f.m[2]}`}))))}
+  if(!out.length)out.push(el('p',{textContent:'没有这个食材。可以关闭后点“新增自己的食材”，按包装标签填写。'}));
+  $('list').replaceChildren(...out)}
+function choose(f){const items=S.plans[S.meal],lock=f.c==='veg'||f.c==='fruit'&&S.meal!=='snack',it={id:f.id,lock,g:lock?f.ref:0};
+  if(swap==null)items.push(it);else items[swap]=it;$('picker').close();commit()}
+$('q').oninput=list;$('add').onclick=()=>pick(null);
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+const cf=$('cf');cf.c.append(...Object.entries(CATS).map(([k,v])=>el('option',{value:k,textContent:v})));
+function clist(){$('clist').replaceChildren(...S.custom.map(f=>el('div',{className:'row'},el('span',{textContent:f.n}),el('button',{textContent:'删除',onclick:()=>{S.custom=S.custom.filter(x=>x!==f);for(const m in MEALS)S.plans[m]=S.plans[m].filter(i=>i.id!==f.id);commit();clist()}}))))}
+$('custom').onclick=()=>{$('cmsg').replaceChildren();clist();$('customDlg').showModal()};
+cf.onsubmit=e=>{e.preventDefault();const m=[+cf.p.value,+cf.k.value,+cf.f.value];
+  if(m[0]+m[1]+m[2]>101||m[0]+m[1]+m[2]===0){$('cmsg').replaceChildren(warn('三项之和应大于 0 且不超过 100g，请核对是不是每 100g 的数值。'));return}
+  const c=cf.c.value,d={carb:[100,400],protein:[130,300],fat:[10,40],veg:[200,500],fruit:[100,300]}[c];
+  S.custom.push({id:'c'+Date.now(),n:cf.n.value.trim()||'未命名',c,m,ref:d[0],max:d[1]});cf.reset();$('customDlg').close();commit()};
+$('targets').onclick=()=>{$('tmsg').replaceChildren();const out=[];
+  for(const d in DAYS){out.push(el('h3',{textContent:DAYS[d]}),el('div',{className:'tg mute'},el('span'),...NM.map(n=>el('span',{textContent:n+' g'}))));
+    for(const m in mealsOf(d))out.push(el('div',{className:'tg'},el('span',{textContent:MEALS[m]}),...S.targets[d][m].map((v,k)=>{const x=el('input',{type:'number',min:0,max:300,step:1,required:true,value:v,name:`${d}.${m}.${k}`});x.setAttribute('aria-label',DAYS[d]+MEALS[m]+NM[k]);return x})))}
+  $('tgrid').replaceChildren(...out);$('targetDlg').showModal()};
+$('tf').onsubmit=e=>{e.preventDefault();const t=clone(S.targets);$('tgrid').querySelectorAll('input').forEach(x=>{const [d,m,k]=x.name.split('.');t[d][m][k]=+x.value});
+  for(const d in DAYS){const s=Object.values(t[d]).reduce((a,m)=>a+kcal(m),0);if(s<1450){$('tmsg').replaceChildren(warn(`${DAYS[d]}合计只有 ${Math.round(s)} kcal，偏低，不利于增肌和恢复。请调到 1450 kcal 以上。`));return}}
+  S.targets=t;$('targetDlg').close();commit()};
+$('export').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));el('a',{href:u,download:'fitness-backup.json'}).click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(x){}
+  if(o)fix(o);if(!o||!valid(o)){alert('这个文件不是有效的备份，数据没有改动。');return}if(confirm('导入后会覆盖当前数据，继续吗？')){S=o;commit()}};
+$('reset').onclick=()=>{if(confirm('恢复默认餐单和目标？自己新增的食材会保留。')){S.plans=clone(DEF_P);S.targets=clone(DEF_T);commit()}};
+render()})();
+</script>
+</body>
+</html>
